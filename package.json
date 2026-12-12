@@ -24,7 +24,6 @@
 		"@cucumber/cucumber": "^11.3.0",
 		"@types/node": "^22.15.24",
 		"appium": "^2.18.0",
-		"appium-xcuitest-driver": "^9.10.5",
 		"cucumber-html-reporter": "^7.2.0",
 		"playwright": "^1.52.0",
 		"ts-node": "^10.9.2",
