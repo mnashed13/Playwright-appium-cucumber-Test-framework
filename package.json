@@ -6,7 +6,7 @@
 		"test": "npm run typecheck && npm run test:unit && npm run test:dry-run",
 		"typecheck": "tsc --noEmit",
 		"setup:android-app": "node scripts/download-android-notes-apk.js",
-		"test:unit": "node --require ts-node/register --test tests/**/*.test.ts",
+		"test:unit": "node --require ts-node/register --test tests/*.test.ts",
 		"test:dry-run": "npx cucumber-js --dry-run",
 		"test:ios": "PLATFORM=ios npx cucumber-js",
 		"test:android": "PLATFORM=android npx cucumber-js",
