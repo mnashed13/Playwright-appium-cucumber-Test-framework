@@ -155,7 +155,7 @@ jobs:
       - name: Install Appium XCUITest driver
         run: npx appium driver install xcuitest@9.10.5
 
-      - name: Select and boot available iOS Simulator
+      - name: Select available iOS Simulator
         env:
           TARGET_DEVICE: ${{ matrix.device-name }}
         run: |
@@ -186,7 +186,10 @@ jobs:
             );
             console.log(`Selected simulator: ${chosen.name} (iOS ${chosen.version}, UDID=${chosen.udid})`);
           '
-          xcrun simctl boot "$UDID"
+
+      - name: Boot selected iOS Simulator
+        run: |
+          xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
       - name: Start Appium Server

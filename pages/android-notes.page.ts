@@ -74,6 +74,11 @@ export class AndroidNotesPage implements NotesPage {
 	}
 
 	async isNotePresent(title: string): Promise<boolean> {
+		if (!(await this.isOpenNoteVisible(3_000))) {
+			const currentTitle = (await this.getToolbarTitle()).trim();
+			return currentTitle === title || currentTitle.includes(title);
+		}
+
 		await this.openNotePicker();
 		try {
 			const items = await this.driver.$$(this.openNoteItemTitleSelector);
@@ -92,6 +97,18 @@ export class AndroidNotesPage implements NotesPage {
 	}
 
 	async openNoteByTitle(title: string): Promise<void> {
+		if (!(await this.isOpenNoteVisible(3_000))) {
+			const currentTitle = (await this.getToolbarTitle()).trim();
+			if (currentTitle !== title && !currentTitle.includes(title)) {
+				throw new Error(
+					`Note "${title}" not found; current single-note toolbar title is "${currentTitle}".`,
+				);
+			}
+			const editor = await this.driver.$(this.noteEditorSelector);
+			await editor.waitForDisplayed({ timeout: 15_000 });
+			return;
+		}
+
 		await this.openNotePicker();
 		const escaped = escapeUiSelectorString(title);
 		const noteItem = await this.findFirstDisplayed(
@@ -147,6 +164,29 @@ export class AndroidNotesPage implements NotesPage {
 
 		const toolbar = await this.driver.$(this.toolbarSelector);
 		await toolbar.waitForDisplayed({ timeout: 15_000 });
+	}
+
+	private async isOpenNoteVisible(timeoutMs = 3_000): Promise<boolean> {
+		try {
+			await this.findFirstDisplayed(this.openNoteSelectors, timeoutMs);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	private async getToolbarTitle(): Promise<string> {
+		try {
+			const titleEl = await this.driver.$(
+				`//*[@resource-id="${this.pkg}:id/main_toolbar"]//android.widget.TextView`,
+			);
+			if (await titleEl.isDisplayed()) {
+				return await titleEl.getText();
+			}
+		} catch {
+			// Toolbar title element may not be present
+		}
+		return '';
 	}
 
 	private async openNotePicker(): Promise<void> {
