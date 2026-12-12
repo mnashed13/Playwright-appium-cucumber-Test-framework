@@ -27,7 +27,7 @@ export class LocalExecutionProvider implements ExecutionProvider {
 			port,
 			path,
 			logLevel: 'warn',
-			connectionRetryTimeout: 180_000,
+			connectionRetryTimeout: 300_000,
 			connectionRetryCount: 3,
 			capabilities:
 				platform === 'ios'
@@ -45,11 +45,18 @@ export class LocalExecutionProvider implements ExecutionProvider {
 			'appium:automationName': 'XCUITest',
 			'appium:deviceName': env.DEVICE_NAME || 'iPhone 16',
 			'appium:newCommandTimeout': 300,
-			'appium:wdaLaunchTimeout': 120_000,
+			'appium:wdaLaunchTimeout': 240_000,
 			'appium:wdaStartupRetries': 4,
 			'appium:wdaStartupRetryInterval': 20_000,
 			'appium:showXcodeLog': isCi,
 		};
+
+		if (env.WDA_DERIVED_DATA) {
+			capabilities['appium:derivedDataPath'] = env.WDA_DERIVED_DATA;
+		}
+		if (env.USE_PREBUILT_WDA === 'true') {
+			capabilities['appium:usePrebuiltWDA'] = true;
+		}
 
 		if (env.PLATFORM_VERSION) {
 			capabilities['appium:platformVersion'] = env.PLATFORM_VERSION;

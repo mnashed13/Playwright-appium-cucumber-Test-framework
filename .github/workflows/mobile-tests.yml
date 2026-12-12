@@ -195,6 +195,24 @@ jobs:
       - name: Build iOS Notes Simulator App
         run: npm run setup:ios-app
 
+      - name: Cache WebDriverAgent DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/wda-derived-data
+          key: wda-xcuitest-9.10.5-${{ env.PLATFORM_VERSION }}
+
+      - name: Prebuild WebDriverAgent
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner \
+            -derivedDataPath "${{ runner.temp }}/wda-derived-data" \
+            -destination "id=${UDID}" \
+            IPHONEOS_DEPLOYMENT_TARGET="${PLATFORM_VERSION}" \
+            GCC_TREAT_WARNINGS_AS_ERRORS=0 \
+            COMPILER_INDEX_STORE_ENABLE=NO | tail -n 30
+
       - name: Start Appium Server
         run: |
           mkdir -p reports
@@ -212,6 +230,8 @@ jobs:
       - name: Run iOS Notes Tests on Simulator
         env:
           IOS_APP_PATH: ${{ github.workspace }}/apps/ios/NotesApp.app
+          WDA_DERIVED_DATA: ${{ runner.temp }}/wda-derived-data
+          USE_PREBUILT_WDA: 'true'
         run: npm run test:ci:ios
 
       - name: Generate HTML Report

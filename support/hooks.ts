@@ -1,7 +1,7 @@
 import { After, Before, setDefaultTimeout, Status } from '@cucumber/cucumber';
 import type { CustomWorld } from './world';
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(240_000);
 
 Before(async function (this: CustomWorld) {
 	await this.initDriver();
