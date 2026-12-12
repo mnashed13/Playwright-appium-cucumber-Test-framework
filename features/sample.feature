@@ -1,3 +1,4 @@
+@sample
 Feature: Login functionality on mobile app
   As a user
   I want to login to the app

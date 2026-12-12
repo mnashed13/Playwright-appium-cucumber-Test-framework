@@ -1,0 +1,298 @@
+name: Mobile Notes Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      execution_target:
+        description: Execution provider target
+        required: true
+        default: ci
+        type: choice
+        options:
+          - ci
+          - browserstack
+          - saucelabs
+      platform:
+        description: Platform filter for manual dispatch
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - ios
+          - android
+
+concurrency:
+  group: mobile-notes-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Typecheck, Unit Tests & Cucumber Dry Run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript check, unit tests, and dry-run
+        run: npm test
+
+  android-notes-tests:
+    name: Android Notes Tests (API ${{ matrix.api-level }})
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || (inputs.execution_target == 'ci' && inputs.platform != 'ios')
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cache Fossify Notes APK
+        uses: actions/cache@v4
+        with:
+          path: apps/android/fossify-notes.apk
+          key: fossify-notes-1.7.0
+
+      - name: Download Fossify Notes APK
+        run: npm run setup:android-app
+
+      - name: Install Appium UiAutomator2 driver
+        run: npx appium driver install uiautomator2@4.2.9
+
+      - name: Start Appium Server
+        run: |
+          mkdir -p reports
+          ./node_modules/.bin/appium --address 127.0.0.1 --port 4723 --log-level info > reports/appium-android.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:4723/status >/dev/null 2>&1; then
+              echo "Appium is ready after ${i} checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat reports/appium-android.log || true
+          exit 1
+
+      - name: Run Android Notes Tests on Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: npm run test:ci:android
+
+      - name: Generate HTML Report
+        if: always()
+        run: npm run report || true
+
+      - name: Upload Android Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-notes-report-api-${{ matrix.api-level }}
+          path: reports/
+          if-no-files-found: warn
+
+  ios-notes-tests:
+    name: iOS Notes Tests (${{ matrix.device-name }})
+    needs: validate
+    runs-on: macos-15
+    if: github.event_name != 'workflow_dispatch' || (inputs.execution_target == 'ci' && inputs.platform != 'android')
+    strategy:
+      fail-fast: false
+      matrix:
+        device-name: ['iPhone 16']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Appium XCUITest driver
+        run: npx appium driver install xcuitest@9.10.5
+
+      - name: Select available iOS Simulator
+        env:
+          TARGET_DEVICE: ${{ matrix.device-name }}
+        run: |
+          node -e '
+            const { execSync } = require("node:child_process");
+            const fs = require("node:fs");
+            const raw = execSync("xcrun simctl list devices available -j", { encoding: "utf8" });
+            const parsed = JSON.parse(raw);
+            const target = process.env.TARGET_DEVICE || "iPhone 16";
+            const candidates = [];
+            for (const [runtime, devices] of Object.entries(parsed.devices || {})) {
+              if (!runtime.includes("iOS")) continue;
+              const match = runtime.match(/iOS-(\d+)-(\d+)/);
+              const version = match ? `${match[1]}.${match[2]}` : "";
+              for (const d of devices) {
+                if (d.isAvailable && d.name.includes("iPhone")) {
+                  candidates.push({ ...d, version });
+                }
+              }
+            }
+            const chosen = candidates.find((d) => d.name === target) || candidates[0];
+            if (!chosen) {
+              throw new Error("No available iPhone simulator found on runner.");
+            }
+            fs.appendFileSync(
+              process.env.GITHUB_ENV,
+              `UDID=${chosen.udid}\nDEVICE_NAME=${chosen.name}\nPLATFORM_VERSION=${chosen.version}\n`,
+            );
+            console.log(`Selected simulator: ${chosen.name} (iOS ${chosen.version}, UDID=${chosen.udid})`);
+          '
+
+      - name: Boot selected iOS Simulator
+        run: |
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build iOS Notes Simulator App
+        run: npm run setup:ios-app
+
+      - name: Cache WebDriverAgent DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/wda-derived-data
+          key: wda-xcuitest-9.10.5-${{ env.PLATFORM_VERSION }}
+
+      - name: Prebuild WebDriverAgent
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner \
+            -derivedDataPath "${{ runner.temp }}/wda-derived-data" \
+            -destination "id=${UDID}" \
+            IPHONEOS_DEPLOYMENT_TARGET="${PLATFORM_VERSION}" \
+            GCC_TREAT_WARNINGS_AS_ERRORS=0 \
+            COMPILER_INDEX_STORE_ENABLE=NO | tail -n 30
+
+      - name: Start Appium Server
+        run: |
+          mkdir -p reports
+          ./node_modules/.bin/appium --address 127.0.0.1 --port 4723 --log-level info > reports/appium-ios.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:4723/status >/dev/null 2>&1; then
+              echo "Appium is ready after ${i} checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat reports/appium-ios.log || true
+          exit 1
+
+      - name: Run iOS Notes Tests on Simulator
+        env:
+          IOS_APP_PATH: ${{ github.workspace }}/apps/ios/NotesApp.app
+          WDA_DERIVED_DATA: ${{ runner.temp }}/wda-derived-data
+          USE_PREBUILT_WDA: 'true'
+        run: npm run test:ci:ios
+
+      - name: Generate HTML Report
+        if: always()
+        run: npm run report || true
+
+      - name: Upload iOS Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-notes-report-${{ matrix.device-name }}
+          path: reports/
+          if-no-files-found: warn
+
+  cloud-device-farm-tests:
+    name: Cloud Device Farm (${{ inputs.execution_target }} - ${{ matrix.platform }})
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.execution_target != 'ci'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Cloud Device Farm Notes Tests
+        if: inputs.platform == 'all' || inputs.platform == matrix.platform
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXECUTION_TARGET: ${{ inputs.execution_target }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          BROWSERSTACK_APP_ID: ${{ matrix.platform == 'android' && secrets.BROWSERSTACK_ANDROID_APP_ID || secrets.BROWSERSTACK_IOS_APP_ID }}
+          SAUCE_USERNAME: ${{ secrets.SAUCE_USERNAME }}
+          SAUCE_ACCESS_KEY: ${{ secrets.SAUCE_ACCESS_KEY }}
+          SAUCE_APP: ${{ matrix.platform == 'android' && secrets.SAUCE_ANDROID_APP || secrets.SAUCE_IOS_APP }}
+        run: |
+          mkdir -p reports
+          npx cucumber-js --profile ci
+
+      - name: Generate HTML Report
+        if: always() && (inputs.platform == 'all' || inputs.platform == matrix.platform)
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXECUTION_TARGET: ${{ inputs.execution_target }}
+        run: npm run report || true
+
+      - name: Upload Cloud Test Artifacts
+        if: always() && (inputs.platform == 'all' || inputs.platform == matrix.platform)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-${{ inputs.execution_target }}-${{ matrix.platform }}-report
+          path: reports/
+          if-no-files-found: warn
