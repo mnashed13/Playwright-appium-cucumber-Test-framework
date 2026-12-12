@@ -53,6 +53,7 @@ describe('provider.factory', () => {
 			DEVICE_NAME: 'iPhone 16',
 			PLATFORM_VERSION: '18.5',
 			UDID: '0000-1111',
+			IOS_BUNDLE_ID: IOS_NOTES_CONFIG.defaultBundleId,
 		});
 
 		assert.equal(opts.hostname, '127.0.0.1');
@@ -67,6 +68,13 @@ describe('provider.factory', () => {
 		assert.equal(opts.capabilities['appium:udid'], '0000-1111');
 		assert.equal(opts.capabilities['appium:platformVersion'], '18.5');
 		assert.equal(opts.capabilities['appium:showXcodeLog'], true);
+
+		const appOpts = createDriverOptions('ios', 'ci', {
+			EXECUTION_TARGET: 'ci',
+			IOS_APP_PATH: '/tmp/NotesApp.app',
+		});
+		assert.equal(appOpts.capabilities['appium:app'], '/tmp/NotesApp.app');
+		assert.equal(appOpts.capabilities['appium:bundleId'], undefined);
 	});
 
 	it('builds W3C Appium 2 capabilities for Android Notes with custom APK override', () => {

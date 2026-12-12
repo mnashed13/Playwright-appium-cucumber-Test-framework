@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository provides a scalable, cross-platform mobile UI test automation framework using **Appium 2**, **WebdriverIO v9**, **Cucumber (BDD)**, and **TypeScript**. It runs automated end-to-end scenarios against the **Notes** app on both **iOS** (Apple Notes, `com.apple.mobilenotes`) and **Android** (Fossify Notes, `org.fossify.notes`, with custom APK override support).
+This repository provides a scalable, cross-platform mobile UI test automation framework using **Appium 2**, **WebdriverIO v9**, **Cucumber (BDD)**, and **TypeScript**. It runs automated end-to-end scenarios against the **Notes** app on both **iOS** (lightweight UIKit `NotesApp.app` compiled for Xcode iOS Simulators, with `IOS_BUNDLE_ID=com.apple.mobilenotes` override for real iOS devices) and **Android** (Fossify Notes, `org.fossify.notes`, with custom APK override support).
 
 It features a **pluggable execution provider architecture** supporting:
 - **Local runs** on macOS iOS Simulators and Android Emulators
@@ -63,13 +63,21 @@ For an architectural comparison and why **Firebase Test Lab** is not used direct
    npx appium driver install uiautomator2@4.2.9
    ```
 
-3. **Download the Android Notes APK (for Android runs)**
+3. **Prepare Notes Apps for Local Runs**
+
+   For **Android** (downloads Fossify Notes `org.fossify.notes` to `apps/android/fossify-notes.apk`, ignored by git):
 
    ```sh
    npm run setup:android-app
    ```
 
-   This downloads Fossify Notes (`org.fossify.notes`) to `apps/android/fossify-notes.apk` (ignored by git). To test your own Notes APK instead, set `ANDROID_APP_PATH`, `ANDROID_APP_PACKAGE`, and `ANDROID_APP_ACTIVITY`.
+   For **iOS Simulator** (Xcode iOS Simulators do not include Apple Notes `com.apple.mobilenotes`, so this compiles the included UIKit Notes app to `apps/ios/NotesApp.app` in ~2s):
+
+   ```sh
+   npm run setup:ios-app
+   ```
+
+   To test your own `.apk` / `.app` / `.ipa` instead, set `ANDROID_APP_PATH` / `ANDROID_APP_PACKAGE` / `ANDROID_APP_ACTIVITY` or `IOS_APP_PATH` / `IOS_BUNDLE_ID`.
 
 4. **Start Appium 2 Server**
 

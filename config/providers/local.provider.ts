@@ -1,4 +1,9 @@
-import { ANDROID_NOTES_CONFIG, IOS_NOTES_CONFIG, resolveAndroidApkPath } from '../apps';
+import {
+	ANDROID_NOTES_CONFIG,
+	IOS_NOTES_CONFIG,
+	resolveAndroidApkPath,
+	resolveIosAppPath,
+} from '../apps';
 import type { ExecutionProvider, Platform, ProviderOptions } from '../types';
 
 export class LocalExecutionProvider implements ExecutionProvider {
@@ -54,9 +59,16 @@ export class LocalExecutionProvider implements ExecutionProvider {
 		}
 		if (env.IOS_APP_PATH) {
 			capabilities['appium:app'] = env.IOS_APP_PATH;
+		} else if (env.IOS_BUNDLE_ID) {
+			capabilities['appium:bundleId'] = env.IOS_BUNDLE_ID;
 		} else {
-			capabilities['appium:bundleId'] =
-				env.IOS_BUNDLE_ID || IOS_NOTES_CONFIG.defaultBundleId;
+			const iosAppPath = resolveIosAppPath(env);
+			if (iosAppPath) {
+				capabilities['appium:app'] = iosAppPath;
+				capabilities['appium:noReset'] = false;
+			} else {
+				capabilities['appium:bundleId'] = IOS_NOTES_CONFIG.defaultBundleId;
+			}
 		}
 
 		return capabilities;

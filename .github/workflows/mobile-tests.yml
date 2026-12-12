@@ -192,6 +192,9 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
+      - name: Build iOS Notes Simulator App
+        run: npm run setup:ios-app
+
       - name: Start Appium Server
         run: |
           mkdir -p reports
@@ -207,6 +210,8 @@ jobs:
           exit 1
 
       - name: Run iOS Notes Tests on Simulator
+        env:
+          IOS_APP_PATH: ${{ github.workspace }}/apps/ios/NotesApp.app
         run: npm run test:ci:ios
 
       - name: Generate HTML Report

@@ -28,7 +28,7 @@ To prevent silent misconfiguration, setting `EXECUTION_TARGET=firebase-test-lab`
 This repository decouples test scenarios (`features/*.feature` + `pages/*.ts`) from where drivers execute (`config/provider.factory.ts`):
 
 1. **Tier 1 — Pull Request Matrix (`EXECUTION_TARGET=ci`):**
-   - `.github/workflows/mobile-tests.yml` runs a fast `validate` gate (`tsc --noEmit`, unit tests, `cucumber-js --dry-run`) followed by parallel **Android Emulator** (`ubuntu-latest` + KVM + `reactivecircus/android-emulator-runner`) and **iOS Simulator** (`macos-15` + `xcrun simctl`) jobs.
+   - `.github/workflows/mobile-tests.yml` runs a fast `validate` gate (`tsc --noEmit`, unit tests, `cucumber-js --dry-run`) followed by parallel **Android Emulator** (`ubuntu-latest` + KVM + `reactivecircus/android-emulator-runner` + Fossify Notes APK) and **iOS Simulator** (`macos-15` + `xcrun simctl` + `sample-apps/ios-notes/NotesApp.app`, since Xcode iOS Simulators do not include `com.apple.mobilenotes`) jobs.
    - Zero third-party credentials are required for PR checks.
 2. **Tier 2 — Real-Device Cloud Farms (`EXECUTION_TARGET=browserstack | saucelabs | aws-device-farm`):**
    - Switch target with one environment variable (`EXECUTION_TARGET`) without changing a single feature file or Page Object.
