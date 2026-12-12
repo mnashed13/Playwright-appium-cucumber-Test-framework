@@ -59,8 +59,8 @@ For an architectural comparison and why **Firebase Test Lab** is not used direct
 2. **Install Appium Drivers**
 
    ```sh
-   npx appium driver install xcuitest
-   npx appium driver install uiautomator2
+   npx appium driver install xcuitest@9.10.5
+   npx appium driver install uiautomator2@4.2.9
    ```
 
 3. **Download the Android Notes APK (for Android runs)**

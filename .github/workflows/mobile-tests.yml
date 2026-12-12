@@ -92,7 +92,7 @@ jobs:
         run: npm run setup:android-app
 
       - name: Install Appium UiAutomator2 driver
-        run: npx appium driver install uiautomator2
+        run: npx appium driver install uiautomator2@4.2.9
 
       - name: Start Appium Server
         run: |
@@ -153,7 +153,7 @@ jobs:
         run: npm ci
 
       - name: Install Appium XCUITest driver
-        run: npx appium driver install xcuitest
+        run: npx appium driver install xcuitest@9.10.5
 
       - name: Select and boot available iOS Simulator
         env:
